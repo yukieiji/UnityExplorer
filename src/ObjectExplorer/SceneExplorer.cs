@@ -33,7 +33,7 @@ namespace UnityExplorer.ObjectExplorer
 
         private GameObject refreshRow;
         private Dropdown sceneDropdown;
-        private readonly Dictionary<Scene, Dropdown.OptionData> sceneToDropdownOption = new();
+        private readonly Dictionary<Scene, Dropdown.OptionData> sceneToDropdownOption = [];
 
         // scene loader
         private Dropdown allSceneDropdown;
@@ -62,18 +62,20 @@ namespace UnityExplorer.ObjectExplorer
             if (!transform)
                 return;
 
-            UIManager.SetPanelActive(this.Parent, true);
-            this.Parent.SetTab(0);
+            UIManager.SetPanelActive(Parent, true);
+            Parent.SetTab(0);
 
             // select the transform's scene
             GameObject go = transform.gameObject;
             if (SceneHandler.SelectedScene != go.scene)
             {
                 int idx;
-                if (go.scene == default || go.scene.handle == -1)
+                if (go.scene == default || SceneHandler.GetSceneHandleInt(go.scene) == -1)
                     idx = sceneDropdown.options.Count - 1;
+                else if (sceneToDropdownOption.TryGetValue(go.scene, out Dropdown.OptionData opt))
+                    idx = sceneDropdown.options.IndexOf(opt);
                 else
-                    idx = sceneDropdown.options.IndexOf(sceneToDropdownOption[go.scene]);
+                    idx = sceneDropdown.options.Count - 1;
                 sceneDropdown.value = idx;
             }
 
@@ -197,7 +199,8 @@ namespace UnityExplorer.ObjectExplorer
 
             SceneHandler.Update();
             PopulateSceneDropdown(SceneHandler.LoadedScenes);
-            sceneDropdown.captionText.text = sceneToDropdownOption.First().Value.text;
+            if (sceneToDropdownOption.Count > 0)
+                sceneDropdown.captionText.text = sceneToDropdownOption.First().Value.text;
 
             // Filter row
 
@@ -229,7 +232,7 @@ namespace UnityExplorer.ObjectExplorer
             text.color = Color.white;
             text.fontSize = 12;
             toggle.isOn = false;
-            toggle.onValueChanged.AddListener((bool val) => AutoUpdate = val);
+            toggle.onValueChanged.AddListener(val => AutoUpdate = val);
 
             refreshRow.SetActive(false);
 
@@ -274,8 +277,8 @@ namespace UnityExplorer.ObjectExplorer
                 yield return null;
 
             // Select "HideAndDontSave" and then go back to first scene.
-            this.sceneDropdown.value = sceneDropdown.options.Count - 1;
-            this.sceneDropdown.value = 0;
+            sceneDropdown.value = sceneDropdown.options.Count - 1;
+            sceneDropdown.value = 0;
         }
 
         private const string DEFAULT_LOAD_TEXT = "[Select a scene]";
@@ -365,10 +368,7 @@ namespace UnityExplorer.ObjectExplorer
                     loadButton.Component.interactable = false;
                     loadAdditiveButton.Component.interactable = false;
 
-                    allSceneDropdown.onValueChanged.AddListener((int val) =>
-                    {
-                        RefreshSceneLoaderButtons();
-                    });
+                    allSceneDropdown.onValueChanged.AddListener(_ => RefreshSceneLoaderButtons());
                 }
             }
             catch (Exception ex)

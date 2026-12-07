@@ -1,8 +1,11 @@
-﻿using UnityExplorer.UI.Panels;
+﻿using UnityExplorer.ObjectExplorer;
+using UnityExplorer.UI.Panels;
 using UniverseLib.UI;
 using UniverseLib.UI.Models;
 
+#pragma warning disable IDE0130
 namespace UnityExplorer.UI.Widgets
+#pragma warning restore IDE0130
 {
     public class GameObjectInfoPanel
     {
@@ -35,7 +38,7 @@ namespace UnityExplorer.UI.Widgets
 
         public GameObjectInfoPanel(GameObjectControls owner)
         {
-            this.Owner = owner;
+            Owner = owner;
             Create();
         }
 
@@ -90,16 +93,21 @@ namespace UnityExplorer.UI.Widgets
                 IsStaticToggle.Set(Target.isStatic, false);
             }
 
-            if (force || Target.scene.handle != lastSceneHandle)
+            int targetSceneHandle = SceneHandler.GetSceneHandleInt(Target.scene);
+            if (force || targetSceneHandle != lastSceneHandle)
             {
-                lastSceneHandle = Target.scene.handle;
+                lastSceneHandle = targetSceneHandle;
                 SceneButton.ButtonText.text = Target.scene.IsValid() ? Target.scene.name : "None (Asset/Resource)";
             }
 
-            if (force || (!TagInput.Component.isFocused && Target.tag != lastTag))
+            if (force || !TagInput.Component.isFocused)
             {
-                lastTag = Target.tag;
-                TagInput.Text = lastTag;
+                string currentTag = Target.tag;
+                if (force || currentTag != lastTag)
+                {
+                    lastTag = currentTag;
+                    TagInput.Text = lastTag;
+                }
             }
 
             if (force || (Target.layer != lastLayer))
@@ -134,9 +142,9 @@ namespace UnityExplorer.UI.Widgets
 
         void OnViewParentClicked()
         {
-            if (this.Target && this.Target.transform.parent)
+            if (Target && Target.transform.parent)
             {
-                Owner.Parent.OnTransformCellClicked(this.Target.transform.parent.gameObject);
+                Owner.Parent.OnTransformCellClicked(Target.transform.parent.gameObject);
             }
         }
 
@@ -165,7 +173,7 @@ namespace UnityExplorer.UI.Widgets
                     // look for inactive objects
                     string name = input.Split('/').Last();
                     UnityEngine.Object[] allObjects = RuntimeHelper.FindObjectsOfTypeAll(typeof(GameObject));
-                    List<GameObject> shortList = new();
+                    List<GameObject> shortList = [];
                     foreach (UnityEngine.Object obj in allObjects)
                         if (obj.name == name) shortList.Add(obj.TryCast<GameObject>());
                     foreach (GameObject go in shortList)
@@ -200,7 +208,7 @@ namespace UnityExplorer.UI.Widgets
 
         void OnCopyClicked()
         {
-            ClipboardPanel.Copy(this.Target);
+            ClipboardPanel.Copy(Target);
         }
 
         void OnActiveSelfToggled(bool value)
@@ -221,7 +229,7 @@ namespace UnityExplorer.UI.Widgets
                 ExplorerCore.LogWarning($"Exception setting tag! {ex.ReflectionExToString()}");
             }
         }
-        
+
         void OnSceneButtonClicked()
         {
             InspectorManager.Inspect(Target.scene);
@@ -230,7 +238,7 @@ namespace UnityExplorer.UI.Widgets
         void OnExploreButtonClicked()
         {
             ObjectExplorerPanel panel = UIManager.GetPanel<ObjectExplorerPanel>(UIManager.Panels.ObjectExplorer);
-            panel.SceneExplorer.JumpToTransform(this.Owner.Parent.Target.transform);
+            panel.SceneExplorer.JumpToTransform(Owner.Parent.Target.transform);
         }
 
         void OnLayerDropdownChanged(int value)
@@ -256,13 +264,13 @@ namespace UnityExplorer.UI.Widgets
 
         void OnDestroyClicked()
         {
-            GameObject.Destroy(this.Target);
+            GameObject.Destroy(Target);
             InspectorManager.ReleaseInspector(Owner.Parent);
         }
 
         void OnInstantiateClicked()
         {
-            GameObject clone = GameObject.Instantiate(this.Target);
+            GameObject clone = GameObject.Instantiate(Target);
             InspectorManager.Inspect(clone);
         }
 
@@ -289,7 +297,7 @@ namespace UnityExplorer.UI.Widgets
             UIFactory.SetLayoutElement(ViewParentButton.Component.gameObject, minHeight: 25, minWidth: 100);
             ViewParentButton.OnClick += OnViewParentClicked;
 
-            this.PathInput = UIFactory.CreateInputField(firstRow, "PathInput", "...");
+            PathInput = UIFactory.CreateInputField(firstRow, "PathInput", "...");
             PathInput.Component.textComponent.color = Color.grey;
             PathInput.Component.textComponent.fontSize = 14;
             UIFactory.SetLayoutElement(PathInput.UIRoot, minHeight: 25, minWidth: 100, flexibleWidth: 9999);
@@ -300,7 +308,7 @@ namespace UnityExplorer.UI.Widgets
             UIFactory.SetLayoutElement(copyButton.Component.gameObject, minHeight: 25, minWidth: 120);
             copyButton.OnClick += OnCopyClicked;
 
-            PathInput.Component.GetOnEndEdit().AddListener((string val) => { OnPathEndEdit(val); });
+            PathInput.Component.GetOnEndEdit().AddListener(OnPathEndEdit);
 
             // Title and update row
 
@@ -316,7 +324,7 @@ namespace UnityExplorer.UI.Widgets
             NameInput = UIFactory.CreateInputField(titleRow, "NameInput", "untitled");
             UIFactory.SetLayoutElement(NameInput.Component.gameObject, minHeight: 30, minWidth: 100, flexibleWidth: 9999);
             NameInput.Component.textComponent.fontSize = 15;
-            NameInput.Component.GetOnEndEdit().AddListener((string val) => { OnNameEndEdit(val); });
+            NameInput.Component.GetOnEndEdit().AddListener(OnNameEndEdit);
 
             // second row (toggles, instanceID, tag, buttons)
 
@@ -353,7 +361,7 @@ namespace UnityExplorer.UI.Widgets
             TagInput = UIFactory.CreateInputField(secondRow, "TagInput", "none");
             UIFactory.SetLayoutElement(TagInput.Component.gameObject, minHeight: 25, minWidth: 100, flexibleWidth: 999);
             TagInput.Component.textComponent.color = Color.white;
-            TagInput.Component.GetOnEndEdit().AddListener((string val) => { OnTagEndEdit(val); });
+            TagInput.Component.GetOnEndEdit().AddListener(OnTagEndEdit);
 
             // Instantiate
             ButtonRef instantiateBtn = UIFactory.CreateButton(secondRow, "InstantiateBtn", "Instantiate", new Color(0.2f, 0.2f, 0.2f));
@@ -418,7 +426,7 @@ namespace UnityExplorer.UI.Widgets
 
         private static void GetLayerNames()
         {
-            layerToNames = new List<string>();
+            layerToNames = [];
             for (int i = 0; i < 32; i++)
             {
                 string name = RuntimeHelper.LayerToName(i);
@@ -432,7 +440,7 @@ namespace UnityExplorer.UI.Widgets
 
         private static void GetHideFlagNames()
         {
-            hideFlagsValues = new Dictionary<string, HideFlags>();
+            hideFlagsValues = [];
 
             Array names = Enum.GetValues(typeof(HideFlags));
             foreach (HideFlags value in names)
@@ -442,6 +450,6 @@ namespace UnityExplorer.UI.Widgets
         }
 
         #endregion
-   
+
     }
 }
